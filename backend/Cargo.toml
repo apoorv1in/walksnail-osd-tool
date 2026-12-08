@@ -11,7 +11,6 @@ ffmpeg-sidecar = "0.3"
 ffprobe = { git = "https://github.com/avsaase/ffprobe-rs/", branch = "suppress-console-windows" }
 hex = "0.4"
 image = "0.25"
-lazy_static = "1.5"
 imageproc = "0.25"
 parse-display = "0.10"
 rayon = "1"

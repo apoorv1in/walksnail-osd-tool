@@ -545,7 +545,6 @@ dependencies = [
  "hex",
  "image",
  "imageproc",
- "lazy_static",
  "parse-display",
  "rayon",
  "regex",
