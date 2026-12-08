@@ -484,12 +484,21 @@ pub fn format_minutes_seconds(duration: &Duration) -> String {
     format!("{minutes}:{seconds:0>2}")
 }
 
-pub fn get_output_video_path(input_video_path: &Path) -> PathBuf {
+/// Builds the rendered video path. Uses `output_folder` when it is set and exists, otherwise the input
+/// video's own folder.
+pub fn get_output_video_path(input_video_path: &Path, output_folder: Option<&Path>) -> PathBuf {
     let input_video_file_name = input_video_path
         .file_stem()
         .map_or_else(|| "output".to_string(), |s| s.to_string_lossy().to_string());
     let output_video_file_name = format!("{input_video_file_name}_with_osd.mp4");
-    let mut output_video_path = input_video_path.parent().unwrap_or(Path::new("")).to_path_buf();
+    let mut output_video_path = match output_folder {
+        Some(folder) if folder.is_dir() => folder.to_path_buf(),
+        Some(folder) => {
+            tracing::warn!("Output folder {folder:?} does not exist, writing next to the input video");
+            input_video_path.parent().unwrap_or(Path::new("")).to_path_buf()
+        }
+        None => input_video_path.parent().unwrap_or(Path::new("")).to_path_buf(),
+    };
     output_video_path.push(output_video_file_name);
     output_video_path
 }
@@ -559,6 +568,11 @@ impl Into<AppConfig> for &mut WalksnailOsdTool {
                 .to_string_lossy()
                 .to_string(),
             userfont_path: self.userfont_path.to_string_lossy().to_string(),
+            output_path: self
+                .output_folder
+                .as_ref()
+                .map(|p| p.to_string_lossy().to_string())
+                .unwrap_or_default(),
             batch_processing: self.batch_processing,
         }
     }

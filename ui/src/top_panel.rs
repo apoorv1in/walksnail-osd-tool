@@ -10,6 +10,7 @@ impl WalksnailOsdTool {
             ui.horizontal(|ui| {
                 self.import_files(ui, &ctx);
                 self.select_font_folder(ui);
+                self.select_output_folder(ui);
                 self.reset_files(ui);
                 ui.add_space(30.0);
                 ui.label(RichText::new(&self.app_version).weak());
@@ -84,6 +85,35 @@ impl WalksnailOsdTool {
                 self.config_changed = Some(std::time::Instant::now());
             } else {
                 tracing::warn!("Font folder picker returned no selection (cancelled or failed to open)");
+            }
+        }
+    }
+
+    fn select_output_folder(&mut self, ui: &mut Ui) {
+        let hover = match &self.output_folder {
+            Some(folder) => format!(
+                "Rendered videos are saved to:
+{}",
+                folder.display()
+            ),
+            None => "Rendered videos are saved next to the input video.".to_string(),
+        };
+        if ui
+            .add_enabled(
+                self.render_status.is_not_in_progress(),
+                Button::new("Select output folder"),
+            )
+            .on_hover_text(hover)
+            .clicked()
+        {
+            let mut dialog = rfd::FileDialog::new();
+            if let Some(folder) = self.output_folder.as_ref().filter(|f| f.is_dir()) {
+                dialog = dialog.set_directory(folder);
+            }
+            if let Some(path) = dialog.pick_folder() {
+                tracing::info!("Selected output folder: {:?}", path);
+                self.output_folder = Some(path);
+                self.config_changed = Some(std::time::Instant::now());
             }
         }
     }

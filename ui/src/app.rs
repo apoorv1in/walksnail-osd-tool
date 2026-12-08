@@ -55,6 +55,7 @@ pub struct WalksnailOsdTool {
     pub app_version: String,
     pub target: String,
     pub userfont_path: PathBuf,
+    pub output_folder: Option<PathBuf>,
     pub batch_processing: bool,
     pub batch_progress: Option<(usize, usize)>,
     pub pending_batch_render: bool,
@@ -93,6 +94,8 @@ impl WalksnailOsdTool {
         let font_path = PathBuf::from(saved_settings.font_path);
         let userfont_path = PathBuf::from(saved_settings.userfont_path);
         let font_file = font::FontFile::open(font_path).ok();
+        let output_folder =
+            (!saved_settings.output_path.is_empty()).then(|| PathBuf::from(&saved_settings.output_path));
 
         let app_update = AppUpdate {
             promise: update_check_promise,
@@ -121,6 +124,7 @@ impl WalksnailOsdTool {
             app_version,
             target,
             userfont_path,
+            output_folder,
             batch_processing: saved_settings.batch_processing,
             font_manually_selected: has_saved_font,
             ..Default::default()
@@ -505,7 +509,7 @@ impl WalksnailOsdTool {
             match backend::ffmpeg::start_video_render(
                 &self.dependencies.ffmpeg_path,
                 video_path,
-                &crate::util::get_output_video_path(video_path),
+                &crate::util::get_output_video_path(video_path, self.output_folder.as_deref()),
                 self.osd_file.as_ref().map(|o| o.frames.clone()).unwrap_or_default(),
                 self.srt_file.as_ref().map(|s| s.frames.clone()).unwrap_or_default(),
                 self.font_file.clone(),

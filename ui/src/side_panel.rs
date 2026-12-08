@@ -24,6 +24,8 @@ impl WalksnailOsdTool {
                     self.srt_info(ui);
                     separator_with_space(ui, 15.0);
                     self.font_info(ui, &ctx);
+                    separator_with_space(ui, 15.0);
+                    self.output_info(ui);
                 });
             });
     }
@@ -419,6 +421,84 @@ impl WalksnailOsdTool {
                                                 ""
                                             }
                                         ));
+                                    } else {
+                                        ui.label("-");
+                                    }
+                                });
+                            });
+                        });
+                });
+            });
+    }
+}
+
+impl WalksnailOsdTool {
+    fn output_info(&mut self, ui: &mut Ui) {
+        let custom_folder = self.output_folder.is_some();
+
+        CollapsingHeader::new(RichText::new("Output").heading())
+            .icon(move |ui, opennes, response| circle_icon(ui, opennes, response, custom_folder))
+            .default_open(true)
+            .show(ui, |ui| {
+                ui.push_id("output_info", |ui| {
+                    TableBuilder::new(ui)
+                        .column(Column::exact(self.ui_dimensions.file_info_column1_width))
+                        .column(
+                            Column::remainder()
+                                .at_least(self.ui_dimensions.file_info_column2_width)
+                                .clip(true),
+                        )
+                        .body(|mut body| {
+                            let row_height = self.ui_dimensions.file_info_row_height;
+                            body.row(row_height, |mut row| {
+                                row.col(|ui| {
+                                    ui.label("Folder:");
+                                });
+                                row.col(|ui| {
+                                    let mut reset = false;
+                                    if let Some(folder) = &self.output_folder {
+                                        if ui
+                                            .add_enabled(
+                                                self.render_status.is_not_in_progress(),
+                                                egui::Button::new("✖").small(),
+                                            )
+                                            .on_hover_text("Save next to the input video")
+                                            .clicked()
+                                        {
+                                            reset = true;
+                                        }
+                                        let text = folder.to_string_lossy();
+                                        if folder.is_dir() {
+                                            ui.label(text);
+                                        } else {
+                                            ui.label(RichText::new(format!("{text} !")).color(Color32::RED))
+                                                .on_hover_text(
+                                                    "Folder not found. Videos will be saved next to the input video.",
+                                                );
+                                        }
+                                    } else {
+                                        ui.label("Same as video");
+                                    }
+                                    if reset {
+                                        tracing::info!("Output folder reset to video folder");
+                                        self.output_folder = None;
+                                        self.config_changed = Some(std::time::Instant::now());
+                                    }
+                                });
+                            });
+
+                            body.row(row_height, |mut row| {
+                                row.col(|ui| {
+                                    ui.label("File name:");
+                                });
+                                row.col(|ui| {
+                                    if let Some(video_file) = &self.video_file {
+                                        let path = crate::util::get_output_video_path(
+                                            video_file,
+                                            self.output_folder.as_deref(),
+                                        );
+                                        ui.label(path.file_name().unwrap_or_default().to_string_lossy())
+                                            .on_hover_text(path.to_string_lossy());
                                     } else {
                                         ui.label("-");
                                     }

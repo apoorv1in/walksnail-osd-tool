@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.8] - 2026-12-08
+
+### Added
+- **Output Folder Selection**: Added a `Select output folder` button to choose where rendered videos are saved. The choice is remembered between launches and shown in the new `Output` section of the side panel (with the resulting file name). Use `✖` to go back to saving next to the input video; if the selected folder no longer exists, the video is saved next to the input file.
+
 ## [0.5.7] - 2026-11-15
 
 ### Added
