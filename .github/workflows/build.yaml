@@ -59,7 +59,7 @@ jobs:
             {
               name: macos-intel,
               fancy_name: macos-intel,
-              runner: macos-latest,
+              runner: macos-15-intel,
               target: x86_64-apple-darwin,
               ffmpeg_filename: ffmpeg6intel.zip,
               ffprobe_filename: ffprobe6intel.zip,
@@ -67,7 +67,7 @@ jobs:
             {
               name: macos-arm,
               fancy_name: macos-apple-silicon,
-              runner: macos-latest,
+              runner: macos-15,
               target: aarch64-apple-darwin,
               ffmpeg_filename: ffmpeg6arm.zip,
               ffprobe_filename: ffprobe6arm.zip,
