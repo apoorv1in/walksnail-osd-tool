@@ -14,6 +14,8 @@ pub enum SrtFileError {
         #[from]
         source: srtparse::ReaderError,
     },
+    #[error("Not a readable fpvOS telemetry file")]
+    InvalidTelemetry,
     #[error("No frames found in SRT file")]
     NoFrames,
 }

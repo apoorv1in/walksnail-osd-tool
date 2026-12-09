@@ -5,6 +5,8 @@
 pub mod config;
 pub mod ffmpeg;
 pub mod font;
+pub mod fpvos;
+pub mod hud;
 pub mod osd;
 pub mod overlay;
 pub mod srt;

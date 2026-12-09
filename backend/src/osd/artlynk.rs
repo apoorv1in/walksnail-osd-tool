@@ -224,6 +224,10 @@ pub fn extract_osd_from_video(ffmpeg_path: &Path, video_path: &Path) -> Result<O
             frames.push(Frame {
                 time_millis: ts_ms,
                 glyphs,
+                hud: None,
+                hud_motion: [0.0; 2],
+                throttle: None,
+                speed: None,
             });
         }
     }

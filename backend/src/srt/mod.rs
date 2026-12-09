@@ -13,6 +13,7 @@ pub enum SrtType {
     Ascent,
     AscentDebug,
     Artlynk,
+    FpvOs,
 }
 
 impl std::fmt::Display for SrtType {
@@ -22,6 +23,7 @@ impl std::fmt::Display for SrtType {
             Self::Ascent => write!(f, "Ascent"),
             Self::AscentDebug => write!(f, "Ascent Debug"),
             Self::Artlynk => write!(f, "Artlynk"),
+            Self::FpvOs => write!(f, "fpvOS"),
         }
     }
 }

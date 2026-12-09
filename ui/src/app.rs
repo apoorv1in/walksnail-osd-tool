@@ -305,6 +305,10 @@ impl WalksnailOsdTool {
                 &self.osd_options,
                 &self.srt_options,
                 self.render_settings.pad_4_3_to_16_9,
+                !self
+                    .osd_file
+                    .as_ref()
+                    .is_some_and(|f| f.frames.iter().any(|f| f.hud.is_some())),
             );
 
             let image = egui::ColorImage::from_rgba_unmultiplied(
@@ -496,7 +500,12 @@ impl WalksnailOsdTool {
         self.render_status.start_render();
         if let (Some(video_path), Some(video_info)) = (&self.video_file, &self.video_info) {
             self.osd_options.osd_playback_speed_factor = if self.osd_options.adjust_playback_speed {
-                if let Some(osd_file) = &self.osd_file {
+                // fpvOS timestamps are already video time, so they are never stretched
+                if let Some(osd_file) = self
+                    .osd_file
+                    .as_ref()
+                    .filter(|o| !backend::fpvos::is_telemetry_file(&o.file_path))
+                {
                     let video_duration = video_info.duration;
                     let osd_duration = osd_file.duration;
                     video_duration.as_secs_f32() / osd_duration.as_secs_f32()

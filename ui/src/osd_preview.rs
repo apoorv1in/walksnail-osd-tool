@@ -1,5 +1,6 @@
 use backend::{
     font,
+    hud::{hud_at, overlay_hud, overlay_warp, WarpFrame, WarpInput},
     osd::{self, OsdOptions},
     overlay::{overlay_osd, overlay_srt_data},
     srt::{self, SrtOptions},
@@ -18,6 +19,7 @@ pub fn create_osd_preview(
     osd_options: &OsdOptions,
     srt_options: &SrtOptions,
     pad_4_3_to_16_9: bool,
+    srt_based_hud: bool,
 ) -> RgbaImage {
     let is_4_3 = (width as f32 / height as f32) < 1.5;
     let (final_width, final_height, x_offset) = if pad_4_3_to_16_9 && is_4_3 {
@@ -46,8 +48,27 @@ pub fn create_osd_preview(
     // But Render is usually on top of video.
     // For preview, we just want to ensure OSD/SRT are positioned correctly.
 
-    if let (Some(osd_frame), Some(font)) = (osd_frame, font) {
+    if osd_options.hud.warp {
+        let level = osd_options.hud.warp_level(&WarpInput {
+            speed: osd_frame.and_then(|f| f.speed),
+            current: osd_frame.and_then(|f| f.throttle),
+            video: None,
+        });
+        overlay_warp(&mut image, WarpFrame::steady(level), &osd_options.hud, x_offset);
+    }
+
+    if let (Some(osd_frame), Some(font)) = (osd_frame.filter(|_| osd_options.show_osd), font) {
         overlay_osd(&mut image, osd_frame, font, osd_options, (x_offset as i32, 0));
+    }
+    // fpvOS draws its HUD over the flight controller OSD
+    let srt_data = srt_frame.and_then(|f| f.data.as_ref());
+    let recorded_hud = osd_frame.and_then(|f| f.hud.as_ref());
+    if let Some(hud) = hud_at(&osd_options.hud, recorded_hud, srt_data, srt_based_hud) {
+        // The movement of the picture is only measured while rendering
+        let motion = osd_options
+            .hud
+            .motion(osd_frame.map_or([0.0; 2], |f| f.hud_motion), [0.0; 2]);
+        overlay_hud(&mut image, &hud, &osd_options.hud, motion, x_offset);
     }
     if let Some(srt_frame) = srt_frame {
         if let Some(srt_data) = &srt_frame.data {

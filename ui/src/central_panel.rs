@@ -1,6 +1,10 @@
 use std::time::Instant;
 
-use backend::{overlay::get_character_size, util::Coordinates};
+use backend::{
+    hud::{HudStyle, MotionSource, WarpSource, THEMES},
+    overlay::get_character_size,
+    util::Coordinates,
+};
 use egui::{
     vec2, Button, CentralPanel, Checkbox, CollapsingHeader, Color32, CursorIcon, Grid, Image, Rect, RichText,
     ScrollArea, Sense, Slider, Stroke, Ui, Vec2,
@@ -22,6 +26,18 @@ impl WalksnailOsdTool {
                 self.osd_options(ui, ctx);
 
                 separator_with_space(ui, 10.0);
+
+                // The HUD comes from fpvOS recordings or is built from SRT readings
+                if self.srt_file.is_some()
+                    || self
+                        .osd_file
+                        .as_ref()
+                        .is_some_and(|f| f.frames.iter().any(|f| f.hud.is_some()))
+                {
+                    self.hud_options(ui, ctx);
+
+                    separator_with_space(ui, 10.0);
+                }
 
                 self.srt_options(ui, ctx);
 
@@ -53,6 +69,11 @@ impl WalksnailOsdTool {
                 Grid::new("osd_options")
                     .min_col_width(self.ui_dimensions.options_column1_width)
                     .show(ui, |ui| {
+                        ui.label("Show OSD")
+                            .on_hover_text(tooltip_text("Draw the flight controller OSD. Switch off to show only the HUD or SRT data."));
+                        changed |= ui.add(Checkbox::without_text(&mut self.osd_options.show_osd)).changed();
+                        ui.end_row();
+
                         ui.label("Horizontal position")
                             .on_hover_text(tooltip_text("Horizontal position of the flight controller OSD (pixels from the left edge of the video)."));
                         ui.horizontal(|ui| {
@@ -161,6 +182,200 @@ impl WalksnailOsdTool {
                                 .add(Checkbox::without_text(&mut self.osd_options.adjust_playback_speed))
                                 .changed();
                         });
+                    });
+            });
+
+        if changed {
+            self.update_osd_preview(ctx);
+            self.config_changed = Some(Instant::now());
+        }
+    }
+
+    fn hud_options(&mut self, ui: &mut Ui, ctx: &egui::Context) {
+        let mut changed = false;
+        let has_motion = self
+            .osd_file
+            .as_ref()
+            .is_some_and(|f| f.frames.iter().any(|f| f.hud_motion != [0.0; 2]));
+        let has_throttle = self
+            .osd_file
+            .as_ref()
+            .is_some_and(|f| f.frames.iter().any(|f| f.throttle.is_some()));
+        let has_speed = self
+            .osd_file
+            .as_ref()
+            .is_some_and(|f| f.frames.iter().any(|f| f.speed.is_some()));
+        let hud = &mut self.osd_options.hud;
+
+        CollapsingHeader::new(RichText::new("fpvOS HUD Options").heading())
+            .default_open(true)
+            .show_unindented(ui, |ui| {
+                Grid::new("hud_options")
+                    .min_col_width(self.ui_dimensions.options_column1_width)
+                    .show(ui, |ui| {
+                        ui.label("HUD style")
+                            .on_hover_text(tooltip_text("The fpvOS HUD. fpvOS recordings use what the goggles recorded, other videos get one built from the SRT readings."));
+                        ui.horizontal(|ui| {
+                            for style in HudStyle::ALL {
+                                changed |= ui.selectable_value(&mut hud.style, style, style.to_string()).changed();
+                            }
+                        });
+                        ui.end_row();
+
+                        ui.label("Colour theme")
+                            .on_hover_text(tooltip_text("Colours of the HUD, the same as in fpvOS."));
+                        ui.horizontal(|ui| {
+                            for (index, theme) in THEMES.iter().enumerate() {
+                                changed |= ui.selectable_value(&mut hud.theme, index, theme.name).changed();
+                            }
+                        });
+                        ui.end_row();
+
+                        ui.label("Canopy voltage")
+                            .on_hover_text(tooltip_text("Large voltage reading of the Canopy HUD. With SRT readings the cell count is guessed from the pack voltage."));
+                        ui.horizontal(|ui| {
+                            changed |= ui.selectable_value(&mut hud.per_cell, true, "Per cell").changed();
+                            changed |= ui.selectable_value(&mut hud.per_cell, false, "Pack").changed();
+                        });
+                        ui.end_row();
+
+                        ui.label("Dynamic HUD").on_hover_text(tooltip_text(
+                            "Move the HUD with the camera. Recorded uses the movement the goggles saved, From video estimates it from the picture while rendering (the preview does not show it).",
+                        ));
+                        ui.horizontal(|ui| {
+                            for source in MotionSource::ALL {
+                                changed |= ui
+                                    .selectable_value(&mut hud.motion_source, source, source.to_string())
+                                    .changed();
+                            }
+                            if hud.motion_source == MotionSource::Recorded && !has_motion {
+                                ui.label("No motion was recorded, try From video.");
+                            }
+                        });
+                        ui.end_row();
+
+                        ui.label("Movement").on_hover_text(tooltip_text(
+                            "How far the HUD moves. 100% is fpvOS on Medium, 50% is Small and 300% is Extreme.",
+                        ));
+                        ui.horizontal(|ui| {
+                            ui.add_enabled_ui(hud.motion_source != MotionSource::Off, |ui| {
+                                changed |= ui
+                                    .add(Slider::new(&mut hud.motion_percent, 0..=300).text("%"))
+                                    .changed();
+                                if ui.button("Reset").clicked() {
+                                    hud.motion_percent = 100;
+                                    changed = true;
+                                }
+                            });
+                        });
+                        ui.end_row();
+
+                        ui.label("Warp lines").on_hover_text(tooltip_text(
+                            "Streaks flying out from the middle of the picture. They speed up, lengthen and turn warmer with forward flight and turning, and are barely visible when cruising. Flight (video) measures both from the picture while rendering and shows the lines only when forward flight or turning picks up compared with the last few seconds, scaled to the strongest pick-up so far. The preview shows the manual level. Works with or without the HUD.",
+                        ));
+                        ui.horizontal(|ui| {
+                            changed |= ui.checkbox(&mut hud.warp, "Show").changed();
+                            ui.add_enabled_ui(hud.warp, |ui| {
+                                for source in WarpSource::ALL {
+                                    changed |= ui
+                                        .selectable_value(&mut hud.warp_source, source, source.to_string())
+                                        .changed();
+                                }
+                            });
+                            if hud.warp {
+                                match hud.warp_source {
+                                    WarpSource::Video => {
+                                        ui.label("Shows on pick-ups, measured while rendering.");
+                                    }
+                                    WarpSource::Speed if !has_speed && has_throttle => {
+                                        ui.label("No speed was recorded, using the current draw.");
+                                    }
+                                    WarpSource::Speed if !has_speed => {
+                                        ui.label("No speed was recorded, using the manual level.");
+                                    }
+                                    WarpSource::Current if !has_throttle => {
+                                        ui.label("No current was recorded, using the manual level.");
+                                    }
+                                    _ => {}
+                                }
+                            }
+                        });
+                        ui.end_row();
+
+                        ui.label("Warp starts at").on_hover_text(tooltip_text(
+                            "Below this share of the top of the range (the fastest the recording goes, or a hard dash for Flight (video)) the lines hardly show.",
+                        ));
+                        ui.horizontal(|ui| {
+                            ui.add_enabled_ui(hud.warp, |ui| {
+                                changed |= ui
+                                    .add(Slider::new(&mut hud.warp_min_percent, 0..=95).text("%"))
+                                    .changed();
+                                if ui.button("Reset").clicked() {
+                                    hud.warp_min_percent = 30;
+                                    changed = true;
+                                }
+                            });
+                        });
+                        ui.end_row();
+
+                        ui.label("Warp coupling").on_hover_text(tooltip_text(
+                            "How strongly the lines react above the start. 100% reaches full strength at the top speed, more gets there sooner, less never gets there.",
+                        ));
+                        ui.horizontal(|ui| {
+                            ui.add_enabled_ui(hud.warp, |ui| {
+                                changed |= ui
+                                    .add(Slider::new(&mut hud.warp_coupling_percent, 0..=300).text("%"))
+                                    .changed();
+                                if ui.button("Reset").clicked() {
+                                    hud.warp_coupling_percent = 100;
+                                    changed = true;
+                                }
+                            });
+                        });
+                        ui.end_row();
+
+                        ui.label("Warp turning").on_hover_text(tooltip_text(
+                            "How much turning counts next to forward flight for Flight (video). 0% makes the lines follow forward flight only.",
+                        ));
+                        ui.horizontal(|ui| {
+                            ui.add_enabled_ui(hud.warp && hud.warp_source == WarpSource::Video, |ui| {
+                                changed |= ui
+                                    .add(Slider::new(&mut hud.warp_turn_percent, 0..=200).text("%"))
+                                    .changed();
+                                if ui.button("Reset").clicked() {
+                                    hud.warp_turn_percent = 60;
+                                    changed = true;
+                                }
+                            });
+                        });
+                        ui.end_row();
+
+                        ui.label("Warp level").on_hover_text(tooltip_text(
+                            "Level of the lines when they do not follow a recording, or when Manual is selected.",
+                        ));
+                        ui.horizontal(|ui| {
+                            ui.add_enabled_ui(hud.warp, |ui| {
+                                changed |= ui
+                                    .add(Slider::new(&mut hud.warp_manual_percent, 0..=100).text("%"))
+                                    .changed();
+                            });
+                        });
+                        ui.end_row();
+
+                        ui.label("Warp strength")
+                            .on_hover_text(tooltip_text("How bright the lines are."));
+                        ui.horizontal(|ui| {
+                            ui.add_enabled_ui(hud.warp, |ui| {
+                                changed |= ui
+                                    .add(Slider::new(&mut hud.warp_strength, 0..=200).text("%"))
+                                    .changed();
+                                if ui.button("Reset").clicked() {
+                                    hud.warp_strength = 100;
+                                    changed = true;
+                                }
+                            });
+                        });
+                        ui.end_row();
                     });
             });
 
@@ -340,9 +555,12 @@ impl WalksnailOsdTool {
             .show_unindented(ui, |ui| {
                 if let (Some(handle), Some(video_info)) = (&self.osd_preview.texture_handle, &self.video_info) {
                     let padding = 20.0;
-                    let preview_width = ui.available_width() - padding;
                     #[allow(clippy::cast_precision_loss)]
                     let aspect_ratio = video_info.width as f32 / video_info.height as f32;
+                    // Keep the preview from taking over the panel: at most 40% of the window
+                    // height, and never more than 420 points
+                    let max_height = (ctx.content_rect().height() * 0.4).clamp(160.0, 420.0);
+                    let preview_width = (ui.available_width() - padding).min(max_height * aspect_ratio);
                     let preview_height = preview_width / aspect_ratio;
                     let texture_handle = handle.clone();
 

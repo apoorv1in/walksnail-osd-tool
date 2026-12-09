@@ -25,8 +25,97 @@ Cross-platform tool for rendering the flight controller OSD and SRT data from th
 - Upscale output video to 1440p or 2160p for higher quality when uploading to YouTube.
 - Batch processing mode to automatically render all videos in a folder.
 - Mask OSD items ([demo](https://imgur.com/u8xi2tX)).
+- **fpvOS recordings:** reads the telemetry file fpvOS writes next to the video (OSD, link and battery readings, and the HUD the goggles recorded).
+- **fpvOS HUD styles** (Canopy, Canopy + Warnings, Vector) with five colour themes, for fpvOS recordings and, built from the SRT readings, for Walksnail / p1 videos.
+- **Dynamic HUD:** the HUD moves with the camera, from the recorded motion or estimated from the video, with an adjustable amount.
+- **Warp lines:** speed streaks that show when you pick up speed or turn hard (see [Warp lines](#warp-lines)).
+- **Show OSD** switch, to render only the HUD and the warp lines.
 
 Anything else? Open a feature request [here](https://github.com/ksielick/walksnail-osd-tool/issues/new?assignees=&labels=enhancement&template=feature_request.yaml).
+
+## Example
+
+[![Example video rendered with the tool](https://img.youtube.com/vi/h8FCjtrh94U/hqdefault.jpg)](https://www.youtube.com/watch?v=h8FCjtrh94U)
+
+[Watch the example on YouTube](https://www.youtube.com/watch?v=h8FCjtrh94U).
+
+## What each system needs
+
+The tool takes the recording from the goggles and, next to it, the files that carry the OSD and telemetry. Keep them in the same folder. The OSD and SRT are picked up automatically when you open the video, otherwise drop them on the window.
+
+### fpvOS
+
+fpvOS writes one telemetry file for each video. It holds the flight controller OSD, the battery, link and video readings, and the HUD the goggles drew.
+
+```mermaid
+flowchart LR
+    V["<b>fpvOS_20261208_113153.mp4</b><br/>the recording"]
+    T["<b>fpvOS_20261208_113153.mp4.telemetry.jsonl</b><br/>video name + .telemetry.jsonl"]
+    V --> TOOL(["Walksnail OSD Tool"])
+    T --> TOOL
+    TOOL --> OUT["<b>..._with_osd.mp4</b>"]
+    T -.-> O["OSD symbols<br/>(character grid)"]
+    T -.-> R["Readings: battery, link,<br/>latency, temperatures, distance"]
+    T -.-> H["HUD (hud_v1) and<br/>Dynamic HUD motion"]
+    T -.-> A["Current draw / speed<br/>(for Warp lines)"]
+```
+
+| File | Needed | Notes |
+|---|---|---|
+| `<video>.mp4` | yes | The recording. |
+| `<video>.mp4.telemetry.jsonl` | yes | Must be named exactly as the video plus `.telemetry.jsonl`. It replaces both the `.osd` and the `.srt` file. Telemetry that stops for more than 2.5 s is hidden, as in the goggles. |
+| OSD symbol sheet (`.png`) | for the OSD | `_userfont/WS_BTFL_fpvOS_24/36/48/72.png` match the fpvOS symbols. Choose the one for your resolution under Font. Not needed when Show OSD is off. |
+
+### Walksnail Avatar / Ascent / p1 (SRT and OSD)
+
+```mermaid
+flowchart LR
+    V["<b>Video005.mp4</b><br/>the recording"]
+    S["<b>Video005.srt</b><br/>telemetry per frame"]
+    O["<b>Video005.osd</b><br/>flight controller OSD"]
+    F["<b>font .png</b><br/>OSD symbol sheet"]
+    V --> TOOL(["Walksnail OSD Tool"])
+    S --> TOOL
+    O --> TOOL
+    F --> TOOL
+    TOOL --> OUT["<b>..._with_osd.mp4</b>"]
+    S -.-> R["Signal, channel, battery, bitrate,<br/>distance, temperatures"]
+    S -.-> H["HUD built from the<br/>SRT readings"]
+```
+
+| File | Needed | Notes |
+|---|---|---|
+| `<video>.mp4` | yes | The recording. |
+| `<video>.srt` | for the SRT readings and the HUD | Same name as the video. If there is none with that name, the one closest in time is used. |
+| `<video>.osd` | for the flight controller OSD | Same name as the video, same fallback. Artlynk MP4s carry the OSD inside the video and need no `.osd`. |
+| Font sheet (`.png`) | for the OSD | Chosen automatically from the firmware and resolution, or pick one yourself. |
+
+Without an `.osd` file you can still render the SRT readings, the HUD and the warp lines. SRT files carry no current, speed or motion, so on these videos the warp lines follow the video (see below) and the Dynamic HUD uses **From video**.
+
+## fpvOS HUD
+
+Under **fpvOS HUD Options**:
+
+- **HUD style:** Off, Canopy, Canopy + Warnings or Vector.
+- **Colour theme:** Kestrel, Ember, Ice, Mono or Violet.
+- **Canopy voltage:** per cell or pack. For SRT videos the cell count is guessed from the pack voltage.
+- **Dynamic HUD:** Off, Recorded (what the goggles saved) or From video, plus a **Movement** slider (100% is fpvOS "Medium").
+- **Show OSD** (under OSD Options) turns the flight controller OSD off so that only the HUD and warp lines remain.
+
+fpvOS recordings use the HUD the goggles recorded. Other videos get one built from the SRT readings (battery, flight time, signal, channel, bitrate, distance, temperatures). It has no current, flight mode or armed state.
+
+## Warp lines
+
+Streaks that fly out from the middle of the picture. They are drawn behind the OSD and HUD and work with or without the HUD. **Warp lines > Show** turns them on. What they follow:
+
+| Source | Behaviour |
+|---|---|
+| **Flight (video)** (default) | Measured from the picture while rendering: forward flight (the picture expanding) and turning. Only the part above the last few seconds counts, scaled to the strongest pick-up so far, so the lines stay faint while cruising and show when you accelerate or turn hard. Works on every video. |
+| **Speed** | The speed the flight controller reported (fpvOS), if the recording has one, otherwise the current draw. |
+| **Current draw** | The battery current scaled between idle and peak (fpvOS). Follows the throttle. |
+| **Manual** | A fixed level. |
+
+Tuning: **Warp starts at** (minimum threshold), **Warp coupling** (how strongly the lines react), **Warp turning** (how much turning counts next to forward flight), **Warp level** (the manual level) and **Warp strength** (brightness). The preview shows a still picture at the manual level, the measured flight only exists while rendering. Measuring from the video makes the render a little slower.
 
 ## Batch Processing
 The tool supports an automatic batch processing mode. When enabled, the application will:

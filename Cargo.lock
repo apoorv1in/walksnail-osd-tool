@@ -549,6 +549,7 @@ dependencies = [
  "rayon",
  "regex",
  "serde",
+ "serde_json",
  "srtparse",
  "thiserror 2.0.18",
  "tracing",

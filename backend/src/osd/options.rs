@@ -3,11 +3,15 @@ use std::collections::HashSet;
 use derivative::Derivative;
 use serde::{Deserialize, Serialize};
 
-use crate::util::Coordinates;
+use crate::{hud::HudOptions, util::Coordinates};
 
 #[derive(Clone, Serialize, Deserialize, Derivative)]
 #[derivative(Default, Debug)]
 pub struct OsdOptions {
+    /// Draw the flight controller OSD.
+    #[derivative(Default(value = "true"))]
+    #[serde(default = "default_show_osd")]
+    pub show_osd: bool,
     pub position: Coordinates<i32>,
     #[derivative(Default(value = "true"))]
     pub adjust_playback_speed: bool,
@@ -17,6 +21,12 @@ pub struct OsdOptions {
     pub masked_grid_positions: HashSet<Coordinates<u32>>,
     #[derivative(Default(value = "100.0"))]
     pub scale: f32,
+    #[serde(default)]
+    pub hud: HudOptions,
+}
+
+fn default_show_osd() -> bool {
+    true
 }
 
 impl OsdOptions {
