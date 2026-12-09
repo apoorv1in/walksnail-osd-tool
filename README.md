@@ -195,9 +195,9 @@ To verify the app can find them, the startup log line `ffmpeg_available ... retu
 
 ## Credits and licence
 
-This is a fork of [ksielick/walksnail-osd-tool](https://github.com/ksielick/walksnail-osd-tool), which carries on the original work by Alexander Kiselyov and contributors. It adds fpvOS support, the fpvOS HUD, the warp lines and the p1 / SRT HUD.
+This is a fork of [ksielick/walksnail-osd-tool](https://github.com/ksielick/walksnail-osd-tool), and the work of its contributors. It adds fpvOS support, the fpvOS HUD, the warp lines and the p1 / SRT HUD.
 
-- The fpvOS telemetry format, the HUD layouts (Canopy and Vector), the colour themes and the OSD symbols follow [kestrel-gnd](https://github.com/ksielick/kestrel-gnd) and fpvOS (GPL-3.0), which this tool reads recordings from.
+- The fpvOS telemetry format, the HUD layouts (Canopy and Vector), the colour themes and the OSD symbols follow [kestrel-gnd](https://github.com/gehee/kestrel-gnd) and fpvOS (GPL-3.0), which this tool reads recordings from.
 - The HUD text uses the [Chakra Petch](https://github.com/m4rc1e/Chakra-Petch) font by the Chakra Petch Project Authors, under the SIL Open Font License 1.1. The licence text is in [`resources/fonts/ChakraPetch-OFL.txt`](resources/fonts/ChakraPetch-OFL.txt).
 - Rendering and encoding are done by [ffmpeg](https://ffmpeg.org), which is licensed under the GPL / LGPL. The Windows installer includes the [gyan.dev "essentials" 6.0 build](https://www.gyan.dev/ffmpeg/builds/) (GPL v3, source at https://ffmpeg.org/download.html).
 
