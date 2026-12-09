@@ -1,6 +1,6 @@
 [package]
 name = "walksnail-osd-tool"
-version = "0.5.8"
+version = "0.6.0"
 edition = "2021"
 description = "Cross-platform tool for rendering the flight controller OSD and SRT data from the Walksnail Avatar, Ascent, and BetaFPV Artlynk HD FPV systems from goggle or VRX recording."
 authors = ["Alexander van Saase"]
