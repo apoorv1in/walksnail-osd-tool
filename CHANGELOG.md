@@ -4,6 +4,18 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **fpvOS support**: reads `<video>.mp4.telemetry.jsonl` (OSD grid, readings and the recorded HUD) as a replacement for the `.osd` and `.srt` files.
+- **fpvOS HUD**: Canopy, Canopy + Warnings and Vector styles with five colour themes, voltage per cell or pack, and fpvOS OSD symbol sheets (`_userfont/WS_BTFL_fpvOS_*.png`). The HUD is also built from SRT readings for Walksnail / p1 videos.
+- **Dynamic HUD**: the HUD follows the camera, from the recorded motion or estimated from the video, with an adjustable amount.
+- **Show OSD** switch to render only the HUD and warp lines.
+- **Warp lines**: speed streaks that follow forward flight and turning (measured from the video), the reported speed, the current draw or a manual level, with adjustable threshold, coupling, turning weight and strength.
+
+### Changed
+- The preview is capped to 40% of the window height (at most 420 points).
+
 ## [0.5.8] - 2026-12-08
 
 ### Added

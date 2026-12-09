@@ -7,6 +7,7 @@ use super::{
     frame::{AscentSrtFrameData, SrtDebugFrameData, SrtFrame},
     SrtFrameData,
 };
+use crate::fpvos;
 
 #[derive(Derivative)]
 #[derivative(Debug)]
@@ -44,6 +45,10 @@ pub struct SrtFile {
 impl SrtFile {
     #[tracing::instrument(ret, err)]
     pub fn open(path: PathBuf) -> Result<Self, SrtFileError> {
+        if fpvos::is_telemetry_file(&path) {
+            return Self::open_fpvos(path);
+        }
+
         let mut has_signal = false;
         let mut has_channel = false;
         let mut has_flight_time = false;
@@ -164,6 +169,60 @@ impl SrtFile {
             duration,
             srt_type,
             frames: srt_frames,
+        })
+    }
+
+    /// Load the link and battery readings from an fpvOS telemetry file.
+    fn open_fpvos(path: PathBuf) -> Result<Self, SrtFileError> {
+        let records = fpvos::read(&path)
+            .map_err(|_| SrtFileError::InvalidTelemetry)?
+            .ok_or(SrtFileError::InvalidTelemetry)?;
+
+        let has = |present: fn(&SrtFrameData) -> bool| records.iter().any(|r| present(&r.data));
+
+        let end_times = records.iter().skip(1).chain(records.last()).map(|r| r.time_millis);
+
+        #[allow(clippy::cast_precision_loss)]
+        let frames: Vec<SrtFrame> = records
+            .iter()
+            .zip(end_times)
+            .map(|(record, end_millis)| SrtFrame {
+                start_time_secs: record.time_millis as f32 / 1000.0,
+                end_time_secs: end_millis as f32 / 1000.0,
+                data: Some(record.data.clone()),
+                debug_data: None,
+            })
+            .collect();
+
+        let duration = Duration::from_secs_f32(frames.last().ok_or(SrtFileError::NoFrames)?.end_time_secs);
+
+        Ok(Self {
+            file_path: path,
+            has_signal: false,
+            has_channel: has(|d| d.channel.is_some()),
+            has_flight_time: has(|d| d.flight_time.is_some()),
+            has_sky_bat: has(|d| d.sky_bat.is_some()),
+            has_ground_bat: has(|d| d.ground_bat.is_some()),
+            has_latency: has(|d| d.latency.is_some()),
+            has_bitrate: has(|d| d.bitrate_mbps.is_some()),
+            has_distance: has(|d| d.distance.is_some()),
+            has_hz: false,
+            has_sp: false,
+            has_gp: false,
+            has_air_temp: has(|d| d.air_temp.is_some()),
+            has_gnd_temp: has(|d| d.gnd_temp.is_some()),
+            has_ssnr: false,
+            has_gsnr: false,
+            has_stemp: false,
+            has_gtemp: false,
+            has_gerr: false,
+            has_serr: false,
+            has_mcs: false,
+            has_sty_mode: false,
+            has_debug: false,
+            duration,
+            srt_type: super::SrtType::FpvOs,
+            frames,
         })
     }
 }

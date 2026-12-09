@@ -23,6 +23,7 @@ use super::{
 };
 use crate::{
     font,
+    hud::{hud_at, overlay_hud, overlay_warp, VideoMotion, Warp},
     osd::{self, OsdOptions},
     overlay::{overlay_osd_cached, overlay_srt_data, FrameOverlayIter},
     srt::{self, SrtOptions},
@@ -119,6 +120,16 @@ pub fn start_video_render(
     let pad_4_3_to_16_9 = render_settings.pad_4_3_to_16_9;
 
     // Iterator over decoded video and OSD synchronization
+    // Without a HUD recorded by fpvOS it is built from the SRT readings
+    let srt_based_hud = !osd_frames.iter().any(|f| f.hud.is_some());
+    let has_hud_data = if srt_based_hud {
+        srt_frames.iter().any(|f| f.data.is_some())
+    } else {
+        true
+    };
+    let video_motion = ((osd_options.hud.needs_video_motion() && has_hud_data)
+        || osd_options.hud.warp_needs_video_motion())
+    .then(VideoMotion::new);
     let frame_overlay_iter = FrameOverlayIter::new(
         decoder_process
             .iter()
@@ -127,6 +138,8 @@ pub fn start_video_render(
         osd_frames,
         srt_frames,
         osd_options.osd_playback_speed_factor,
+        video_motion,
+        osd_options.hud.warp.then(|| Warp::new(&osd_options.hud)),
         from_ffmpeg_tx.clone(),
         to_ffmpeg_rx,
     );
@@ -165,7 +178,12 @@ pub fn start_video_render(
                             video_frame.width = final_width;
                         }
 
-                        if let Some(osd_frame) = &render_data.osd_frame {
+                        // The warp lines go behind everything else
+                        if let Some(warp) = render_data.warp {
+                            overlay_warp(&mut frame_image, warp, &osd_options.hud, x_offset);
+                        }
+
+                        if let Some(osd_frame) = render_data.osd_frame.as_ref().filter(|_| osd_options.show_osd) {
                             if let Some(font) = &*font_file {
                                 overlay_osd_cached(
                                     &mut frame_image,
@@ -176,6 +194,16 @@ pub fn start_video_render(
                                     glyph_cache,
                                 );
                             }
+                        }
+
+                        // fpvOS draws its HUD over the flight controller OSD
+                        let osd_frame = render_data.osd_frame.as_ref();
+                        let srt_data = render_data.srt_frame.as_ref().and_then(|f| f.data.as_ref());
+                        let recorded_hud = osd_frame.and_then(|f| f.hud.as_ref());
+                        if let Some(hud) = hud_at(&osd_options.hud, recorded_hud, srt_data, srt_based_hud) {
+                            let recorded_motion = osd_frame.map_or([0.0; 2], |f| f.hud_motion);
+                            let motion = osd_options.hud.motion(recorded_motion, render_data.video_motion);
+                            overlay_hud(&mut frame_image, &hud, &osd_options.hud, motion, x_offset);
                         }
 
                         if let Some(current_srt_frame) = &render_data.srt_frame {

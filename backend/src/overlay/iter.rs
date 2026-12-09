@@ -9,6 +9,7 @@ use ffmpeg_sidecar::{
 
 use crate::{
     ffmpeg::{FromFfmpegMessage, ToFfmpegMessage},
+    hud::{VideoMotion, Warp, WarpFrame, WarpInput},
     osd, srt,
 };
 
@@ -17,6 +18,10 @@ pub struct FrameRenderData {
     pub video_frame: OutputVideoFrame,
     pub osd_frame: Option<osd::Frame>,
     pub srt_frame: Option<srt::SrtFrame>,
+    /// HUD movement estimated from the video, when asked for.
+    pub video_motion: [f32; 2],
+    /// Warp lines for this frame, when switched on.
+    pub warp: Option<WarpFrame>,
 }
 
 pub struct FrameOverlayIter {
@@ -27,6 +32,8 @@ pub struct FrameOverlayIter {
     osd_playback_speed_factor: f32,
     current_osd_frame: Option<osd::Frame>,
     current_srt_frame: Option<srt::SrtFrame>,
+    video_motion: Option<VideoMotion>,
+    warp: Option<Warp>,
     ffmpeg_sender: Sender<FromFfmpegMessage>,
     ffmpeg_receiver: Receiver<ToFfmpegMessage>,
 }
@@ -39,6 +46,8 @@ impl FrameOverlayIter {
         osd_frames: Vec<osd::Frame>,
         srt_frames: Vec<srt::SrtFrame>,
         osd_playback_speed_factor: f32,
+        video_motion: Option<VideoMotion>,
+        warp: Option<Warp>,
         ffmpeg_sender: Sender<FromFfmpegMessage>,
         ffmpeg_receiver: Receiver<ToFfmpegMessage>,
     ) -> Self {
@@ -54,6 +63,8 @@ impl FrameOverlayIter {
             osd_playback_speed_factor,
             current_osd_frame: first_osd_frame,
             current_srt_frame: first_srt_frame,
+            video_motion,
+            warp,
             ffmpeg_sender,
             ffmpeg_receiver,
         }
@@ -89,9 +100,35 @@ impl Iterator for FrameOverlayIter {
                     }
                 }
 
+                let mut osd_frame = self.current_osd_frame.clone();
+                if let (Some(frame), Some(next)) = (&mut osd_frame, self.osd_frames_iter.peek()) {
+                    frame.hud_motion = frame.motion_towards(next, video_frame.timestamp);
+                }
+
+                let video_motion = self.video_motion.as_mut().map_or([0.0; 2], |motion| {
+                    motion.update(
+                        &video_frame.data,
+                        video_frame.width,
+                        video_frame.height,
+                        video_frame.timestamp,
+                    )
+                });
+
+                let input = WarpInput {
+                    speed: self.current_osd_frame.as_ref().and_then(|f| f.speed),
+                    current: self.current_osd_frame.as_ref().and_then(|f| f.throttle),
+                    video: self.video_motion.as_ref().map(|m| (m.forward_rate(), m.turn_dps())),
+                };
+                let warp = self
+                    .warp
+                    .as_mut()
+                    .map(|warp| warp.update(&input, video_frame.timestamp));
+
                 Some(FrameRenderData {
                     video_frame,
-                    osd_frame: self.current_osd_frame.clone(),
+                    video_motion,
+                    warp,
+                    osd_frame,
                     srt_frame: self.current_srt_frame.clone(),
                 })
             }

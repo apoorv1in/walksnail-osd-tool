@@ -39,6 +39,7 @@ fn default_srt_profiles() -> std::collections::HashMap<SrtType, SrtOptions> {
     map.insert(SrtType::Ascent, SrtOptions::walksnail_optimized());
     map.insert(SrtType::AscentDebug, SrtOptions::walksnail_optimized());
     map.insert(SrtType::Artlynk, SrtOptions::default());
+    map.insert(SrtType::FpvOs, SrtOptions::default());
     map
 }
 

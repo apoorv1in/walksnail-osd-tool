@@ -8,6 +8,7 @@ use backend::{
     config::AppConfig,
     ffmpeg::VideoInfo,
     font::FontFile,
+    fpvos,
     osd::OsdFile,
     srt::{SrtFile, SrtOptions},
 };
@@ -27,7 +28,8 @@ impl WalksnailOsdTool {
         if !self.video_loaded() || self.artlynk_extraction_promise.is_some() {
             return false;
         }
-        if self.osd_loaded() && !self.font_loaded() {
+        // The font is only needed to draw the OSD characters
+        if self.osd_loaded() && self.osd_options.show_osd && !self.font_loaded() {
             return false;
         }
         self.osd_loaded() || self.srt_file.is_some()
@@ -78,6 +80,17 @@ impl WalksnailOsdTool {
                 self.render_settings.bitrate_mbps = bitrate;
             }
 
+            // fpvOS keeps both the OSD and the telemetry in one file named after the video,
+            // so none of the fallback matching below applies to it
+            let telemetry_file = fpvos::sidecar_for(video_file);
+            if let Some(telemetry_file) = &telemetry_file {
+                self.import_osd_file(std::slice::from_ref(telemetry_file));
+                self.import_srt_file(std::slice::from_ref(telemetry_file));
+            }
+            // A previous fpvOS file says nothing about which .osd or .srt comes next
+            let old_osd_file = old_osd_file.filter(|p| !fpvos::is_telemetry_file(p));
+            let old_srt_file = old_srt_file.filter(|p| !fpvos::is_telemetry_file(p));
+
             // Try to load the matching OSD and SRT files
             let video_duration = self.video_info.as_ref().map(|v| v.duration);
             let mut osd_to_import = find_matching_file_with_extension(video_file, "osd", video_duration);
@@ -92,7 +105,7 @@ impl WalksnailOsdTool {
                     }
                 }
             }
-            if let Some(osd_to_import) = osd_to_import {
+            if let Some(osd_to_import) = osd_to_import.filter(|_| telemetry_file.is_none()) {
                 self.import_osd_file(&[osd_to_import]);
             }
 
@@ -108,7 +121,7 @@ impl WalksnailOsdTool {
                     }
                 }
             }
-            if let Some(srt_to_import) = srt_to_import {
+            if let Some(srt_to_import) = srt_to_import.filter(|_| telemetry_file.is_none()) {
                 self.import_srt_file(&[srt_to_import]);
             }
 
@@ -177,14 +190,18 @@ impl WalksnailOsdTool {
     }
 
     pub fn import_osd_file(&mut self, file_handles: &[PathBuf]) {
-        if let Some(osd_file_path) = filter_file_with_extention(file_handles, "osd") {
+        if let Some(osd_file_path) = filter_file_with_extention(file_handles, "osd")
+            .or_else(|| filter_file_with_extention(file_handles, fpvos::EXTENSION))
+        {
             self.osd_file = OsdFile::open(osd_file_path.clone()).ok();
             self.osd_preview.preview_frame = 1;
         }
     }
 
     pub fn import_srt_file(&mut self, file_handles: &[PathBuf]) {
-        if let Some(srt_file_path) = filter_file_with_extention(file_handles, "srt") {
+        if let Some(srt_file_path) = filter_file_with_extention(file_handles, "srt")
+            .or_else(|| filter_file_with_extention(file_handles, fpvos::EXTENSION))
+        {
             self.srt_file = SrtFile::open(srt_file_path.clone()).ok();
 
             if let Some(srt_file) = &self.srt_file {

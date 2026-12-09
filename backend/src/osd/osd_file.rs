@@ -3,7 +3,7 @@ use std::{fs, path::PathBuf, time::Duration};
 use derivative::Derivative;
 
 use super::{error::OsdFileError, fc_firmware::FcFirmware};
-use crate::osd::frame::Frame;
+use crate::{fpvos, osd::frame::Frame};
 
 pub const HEADER_BYTES: usize = 40;
 pub const FC_TYPE_BYTES: usize = 4;
@@ -25,6 +25,10 @@ pub struct OsdFile {
 impl OsdFile {
     #[tracing::instrument(ret, err)]
     pub fn open(path: PathBuf) -> Result<Self, OsdFileError> {
+        if fpvos::is_telemetry_file(&path) {
+            return Self::open_fpvos(path);
+        }
+
         let mut bytes = fs::read(&path)?;
 
         if bytes.len() < HEADER_BYTES {
@@ -49,16 +53,7 @@ impl OsdFile {
             return Err(OsdFileError::NoFrames);
         }
 
-        #[allow(clippy::cast_precision_loss)]
-        let frame_interval = if frames.len() > 1 {
-            (frames.last().unwrap().time_millis - frames.first().unwrap().time_millis) as f32
-                / (frames.len() - 1) as f32
-        } else {
-            33.0 // Default to ~30fps if only one frame
-        };
-
-        let duration = Duration::from_millis(frames.last().unwrap().time_millis.into())
-            + Duration::from_secs_f32(frame_interval / 1000.0);
+        let duration = duration_of(&frames);
 
         let mut osd_file = Self {
             file_path: path,
@@ -78,6 +73,45 @@ impl OsdFile {
             let (_, ver) = osd_file.detect_firmware_and_version();
             osd_file.version = ver;
         }
+
+        Ok(osd_file)
+    }
+
+    /// Load the OSD grid from an fpvOS telemetry file.
+    fn open_fpvos(path: PathBuf) -> Result<Self, OsdFileError> {
+        let records = fpvos::read(&path)?.ok_or(OsdFileError::InvalidFile)?;
+        let frames: Vec<Frame> = records
+            .iter()
+            .map(|r| Frame {
+                hud: r.hud.clone(),
+                hud_motion: r.hud_motion,
+                throttle: r.throttle,
+                speed: r.speed,
+                ..Frame::from_grid(r.time_millis, r.grid.iter().copied())
+            })
+            .collect();
+
+        if frames.is_empty() {
+            return Err(OsdFileError::NoFrames);
+        }
+
+        let mut osd_file = Self {
+            file_path: path,
+            fc_firmware: FcFirmware::Unknown,
+            #[allow(clippy::cast_possible_truncation)]
+            frame_count: frames.len() as u32,
+            duration: duration_of(&frames),
+            version: None,
+            frames,
+        };
+
+        // The grid uses Betaflight glyphs unless the screen text says otherwise
+        let (firmware, version) = osd_file.detect_firmware_and_version();
+        osd_file.fc_firmware = match firmware {
+            FcFirmware::Unknown => FcFirmware::Betaflight,
+            firmware => firmware,
+        };
+        osd_file.version = version;
 
         Ok(osd_file)
     }
@@ -134,4 +168,19 @@ impl OsdFile {
     pub fn is_empty(&self) -> bool {
         self.frames.iter().all(|f| f.glyphs.iter().all(|g| g.index == 0))
     }
+}
+
+#[allow(clippy::cast_precision_loss)]
+fn duration_of(frames: &[Frame]) -> Duration {
+    let (Some(first), Some(last)) = (frames.first(), frames.last()) else {
+        return Duration::ZERO;
+    };
+
+    let frame_interval = if frames.len() > 1 {
+        (last.time_millis - first.time_millis) as f32 / (frames.len() - 1) as f32
+    } else {
+        33.0 // Default to ~30fps if only one frame
+    };
+
+    Duration::from_millis(last.time_millis.into()) + Duration::from_secs_f32(frame_interval / 1000.0)
 }
