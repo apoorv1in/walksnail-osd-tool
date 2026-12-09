@@ -193,5 +193,15 @@ To verify the app can find them, the startup log line `ffmpeg_available ... retu
 - [shellixyz/hd_fpv_video_tool](https://github.com/shellixyz/hd_fpv_video_tool): Rust-based CLI tool with support for with Walksnail and DJI. Mainly targets Linux and can be difficult to build from source on Windows and MacOS. Has some cool features like live playback of the DVR with OSD without rendering.
 - https://gist.github.com/henkwiedig/f52444800a6f2323e6de7e69031772fb: Used this script to extract OSD data 
 
+## Credits and licence
+
+This is a fork of [ksielick/walksnail-osd-tool](https://github.com/ksielick/walksnail-osd-tool), which carries on the original work by Alexander Kiselyov and contributors. It adds fpvOS support, the fpvOS HUD, the warp lines and the p1 / SRT HUD.
+
+- The fpvOS telemetry format, the HUD layouts (Canopy and Vector), the colour themes and the OSD symbols follow [kestrel-gnd](https://github.com/ksielick/kestrel-gnd) and fpvOS (GPL-3.0), which this tool reads recordings from.
+- The HUD text uses the [Chakra Petch](https://github.com/m4rc1e/Chakra-Petch) font by the Chakra Petch Project Authors, under the SIL Open Font License 1.1. The licence text is in [`resources/fonts/ChakraPetch-OFL.txt`](resources/fonts/ChakraPetch-OFL.txt).
+- Rendering and encoding are done by [ffmpeg](https://ffmpeg.org), which is licensed under the GPL / LGPL. The Windows installer includes the [gyan.dev "essentials" 6.0 build](https://www.gyan.dev/ffmpeg/builds/) (GPL v3, source at https://ffmpeg.org/download.html).
+
+This program is free software, licensed under the **GNU General Public License v3.0** (see [LICENSE.md](LICENSE.md)). You may use, change and share it under those terms, and the changed versions must stay under the same licence with the source available. Changes made in this fork are listed in [CHANGELOG.md](CHANGELOG.md) and the commit history.
+
 ## Disclaimer
 This project is not affiliated with Walksnail/Caddx.
