@@ -195,7 +195,7 @@ To verify the app can find them, the startup log line `ffmpeg_available ... retu
 
 ## Credits and licence
 
-This is a fork of [ksielick/walksnail-osd-tool](https://github.com/ksielick/walksnail-osd-tool), and the work of its contributors. It adds fpvOS support, the fpvOS HUD, the warp lines and the p1 / SRT HUD.
+This is a fork of [ksielick/walksnail-osd-tool](https://github.com/ksielick/walksnail-osd-tool) and builds on the work of its contributors. It adds fpvOS support, the fpvOS HUD, the warp lines and the p1 / SRT HUD.
 
 - The fpvOS telemetry format, the HUD layouts (Canopy and Vector), the colour themes and the OSD symbols follow [kestrel-gnd](https://github.com/gehee/kestrel-gnd) and fpvOS (GPL-3.0), which this tool reads recordings from.
 - The HUD text uses the [Chakra Petch](https://github.com/m4rc1e/Chakra-Petch) font by the Chakra Petch Project Authors, under the SIL Open Font License 1.1. The licence text is in [`resources/fonts/ChakraPetch-OFL.txt`](resources/fonts/ChakraPetch-OFL.txt).
